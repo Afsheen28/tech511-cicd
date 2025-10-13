@@ -60,7 +60,7 @@ What are its benefits?
   * Scalability: Can add nodes/agents to handle jobs/projects that need to be run.
   * Community support
   * Customisation
-  * Cross-platfor: 
+  * Cross-platform: 
     * Works in Windows, Linux, MacOS
 
 Disadvantages:
@@ -102,7 +102,7 @@ What alternatives are there for Jenkins?
 * The last job is to deploy the code to EC2 instance. This is called the CD.
 
 ## How CICD Pipeline on Jenkins works
-
+![alt text](image-3.png)
 * Trigger a git push from the dev branch. Files get sychronized and configured to our GitHub repo.
 * Github repo then tell Jenkins that there has been a git push. This is called a web hook. Essentially notifying changes once changes has been made. 
 * Jenkins needs to be able to listen to the web hook.
@@ -120,6 +120,12 @@ What alternatives are there for Jenkins?
 * In order to SSH into the the EC2 instance, the private key (.pem file) will be used. 
 * Jenkins will need to enter into the EC2 instance because that is where the deployed code is deployed.
 * Will need to add public key to Github repo.
+* The danger with executing jobs in the worker node is that you could possibly get the job frozen or crashed.
+* If job crashes, the master node will not be able to execute any more jobs, bringing down the CICD pipeline.
+* Security issues too in regards to executing jobs from the master node.
+* CPU power, memory, scalability issues if workload increases.
+* When Jenkins SSh's into the EC2 instance, you need to make sure that the worker nodes' IP address is added to the SG so that it can allow the app to run. However, the problem would be that the worker nodes' won't have just one IP address since the worker node's spin up different IP addresses each time. Best thing to do is set a specific SG on AWS based on the worker node's SG. This SG can then be cutomed to the SSH SG.
+* Best practice of Jenkins is executing the jobs on the worker nodes. 
 
 
 ## 9/10/25 - Code along (Logging into Jenkins for the first time)
@@ -222,7 +228,32 @@ What alternatives are there for Jenkins?
 
 ## Errors/blockers (for Job 3):
 * Instance was not launching because I was using a wrong image/AMI. Remember to use the "Free Tier" of the 22.04 image.
-* I had written the path to the jenkins-to-github key which was one of the errors I first had.
+* I had created an instance with no dependencies which didn't run the app once the code had started working. * I had to create another instance using my AMI and existing security groups which already had the required independencies. 
+* I had written the path to the jenkins-to-github key which was one of the errors I first had in Jenkins.
 * I had to select the aws private key under "SSH agent" to allow it to connect to the EC2 instance.
 * My public IP was also wrong and raising an error saying that it can't find the instance or has been terminated which was wrong. Everything was perfect. I fixed this by just copying and pasting the DNS IP address once again and it was all good. 
-* Tried adding the file path for the app folder and confused why it's wrong. Still haven't been able to fix this.
+* Tried adding the file path for the app folder and I had written the file path incorrectly:
+
+`EC2_USER=ubuntu`
+`EC2_HOST=ec2-34-240-246-227.eu-west-1.compute.amazonaws.com`
+`APP_DIR=app`
+
+`echo "Copying latest code to EC2..."`
+`scp -o StrictHostKeyChecking=no -r $APP_DIR ubuntu@$EC2_HOST:~/`
+
+`echo "Restarting app on EC2..."`
+`ssh -o StrictHostKeyChecking=no $EC2_USER@$EC2_HOST << EOF`
+`cd app`
+`npm install`
+`pm2 stop all`
+`pm2 start app.js`
+`EOF`
+
+`echo "Deployment complete!"`
+
+* After writing this code, I went on to github, cd'd into the file path where the app folder is and edited the README.md file along with `index.ejs` by cd'ing to the app folder -> view folder and then the `index.ejs` file. 
+* After this, I did a `git add.`, `git commit -m "edited file"` and `git push`. This updated the repo with the new changes and told Jenkins through the webhook about the push. This then initiated all the jobs in the "build queue" in Jenkins that all worked successfully. 
+
+![alt text](image.png)
+![First change of the sparta app](image-1.png)
+![Second change of the sparta app](image-2.png)
